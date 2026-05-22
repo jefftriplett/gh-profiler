@@ -16,15 +16,26 @@ from .profile_data import profile_data as pdata
 def ensure_gh():
     """Make sure user has gh installed and is authenticated.
 
-    Check for authentication issues in first external call, rather than making
-    a call just for that purpose here.
+    Check explicitly against github.com so invalid tokens or enterprise-only
+    gh configuration fail before profile API calls are parsed.
     """
     cmd = "gh --version"
     try:
-        version_info = infra_utils.run_cmd(cmd)
+        infra_utils.run_cmd(cmd)
     except FileNotFoundError:
         msg = "The GitHub CLI tool (gh) must be installed."
         msg += "\n  https://cli.github.com"
+        sys.exit(msg)
+
+    auth_result = infra_utils.run_cmd_result("gh auth status -h github.com")
+    if auth_result.returncode != 0:
+        msg = "The GitHub CLI tool (gh) is not authenticated for github.com."
+        msg += "\n  Run `gh auth login -h github.com` and try again."
+
+        auth_output = (auth_result.stderr or auth_result.stdout).strip()
+        if auth_output:
+            msg += f"\n\n{auth_output}"
+
         sys.exit(msg)
 
 
@@ -124,7 +135,13 @@ def _parse_pr_activity(pr_activity_str):
         msg += "\n  You may want to try running the command again."
         sys.exit(msg)
 
-    search = data["data"]["search"]
+    try:
+        search = data["data"]["search"]
+    except KeyError:
+        msg = "Couldn't get recent PR activity. The gh CLI may have timed out."
+        msg += "\n  You may want to try running the command again."
+        sys.exit(msg)
+
     prs = search["nodes"]
 
     pdata.opened_count = len(prs)

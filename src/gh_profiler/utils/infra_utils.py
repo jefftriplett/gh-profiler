@@ -3,6 +3,7 @@
 import os
 import shlex
 import subprocess
+from dataclasses import dataclass
 
 DEFAULT_ENV = {
     **os.environ,
@@ -11,8 +12,26 @@ DEFAULT_ENV = {
 }
 
 
+@dataclass
+class CommandResult:
+    """Decoded subprocess output."""
+
+    stdout: str
+    stderr: str
+    returncode: int
+
+
 def run_cmd(cmd, env=DEFAULT_ENV):
     """Run a subprocess command, return stdout."""
+    return run_cmd_result(cmd, env).stdout
+
+
+def run_cmd_result(cmd, env=DEFAULT_ENV):
+    """Run a subprocess command, return decoded output and return code."""
     cmd_parts = shlex.split(cmd)
     output_obj = subprocess.run(cmd_parts, capture_output=True, env=env)
-    return output_obj.stdout.decode()
+    return CommandResult(
+        stdout=output_obj.stdout.decode(),
+        stderr=output_obj.stderr.decode(),
+        returncode=output_obj.returncode,
+    )
